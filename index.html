@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Control Diario - Guzsi2022 C.A.</title>
+    <link rel="stylesheet" href="css/styles.css" />
+    <!-- Librería ligera para exportar el reporte como Imagen PNG -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+    <script src="js/app.js" defer></script>
+</head>
+
+<body>
+    <!-- Barra superior -->
+    <header class="topbar no-print">
+        <div class="topbar-brand">
+            <h1>Control Diario · Guzsi2022 C.A.</h1>
+            <span class="subtitle">Dealer: 009BN · Inventario, Líneas, Apertura y Cierre</span>
+        </div>
+        <div class="topbar-actions">
+            <input type="date" id="fechaOperacion" aria-label="Fecha de operación" />
+            <button type="button" id="btnExportJson" class="btn btn-secondary">Backup JSON</button>
+            <label class="btn btn-secondary file-label">
+                Cargar JSON
+                <input type="file" id="inputImportJson" accept=".json" hidden />
+            </label>
+        </div>
+    </header>
+
+    <!-- Navegación por pestañas -->
+    <nav class="tabs no-print" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="tab-inventario" role="tab">Inventario</button>
+        <button type="button" class="tab-btn" data-tab="tab-operacion" role="tab">Operación / Líneas</button>
+        <button type="button" class="tab-btn" data-tab="tab-cierre" role="tab">Cierre y Reporte</button>
+    </nav>
+
+    <main class="container">
+        <!-- ==================== PESTAÑA 1: INVENTARIO ==================== -->
+        <section id="tab-inventario" class="tab-panel active">
+            <div class="panel-header no-print">
+                <div>
+                    <h2>Inventario Físico</h2>
+                    <p class="muted">Registra productos, ajusta stock, elimina o registra una venta para descontar
+                        automáticamente.</p>
+                </div>
+                <div class="filters">
+                    <input type="search" id="buscarProducto" placeholder="Buscar equipo o accesorio..." />
+                    <select id="filtroCategoria">
+                        <option value="todos">Todas las categorías</option>
+                        <option value="Equipo">Equipos / Celulares</option>
+                        <option value="Accesorio">Accesorios</option>
+                        <option value="Energía">Energía / UPS</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Formulario para agregar nuevo producto -->
+            <form id="formNuevoProducto" class="card form-inline no-print">
+                <input type="text" id="prodNombre" placeholder="Producto (ej. Honor Play 20A)" required />
+                <input type="text" id="prodVariante" placeholder="Variante (ej. 64x4)" />
+                <select id="prodCategoria">
+                    <option value="Equipo">Equipo</option>
+                    <option value="Accesorio">Accesorio</option>
+                    <option value="Energía">Energía</option>
+                </select>
+                <input type="number" id="prodCantidad" min="0" value="1" required />
+                <input type="text" id="prodNota" placeholder="Nota (ej. salió 20e)" />
+                <button type="submit" class="btn btn-primary">+ Agregar</button>
+            </form>
+
+            <!-- Tabla de inventario -->
+            <div class="card table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Variante / Specs</th>
+                            <th>Categoría</th>
+                            <th class="text-center">Cantidad</th>
+                            <th>Observación</th>
+                            <th class="text-center no-print">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaInventarioBody">
+                        <!-- Se llena dinámicamente con js/app.js -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ==================== PESTAÑA 2: OPERACIÓN / LÍNEAS ==================== -->
+        <section id="tab-operacion" class="tab-panel">
+            <div class="panel-header no-print">
+                <div>
+                    <h2>Operación de Líneas y Recargas</h2>
+                    <p class="muted">Agrega o modifica operaciones con fecha y hora. Todo se reflejará en el cierre
+                        diario.</p>
+                </div>
+            </div>
+
+            <!-- Formulario para agregar / editar operación -->
+            <form id="formOperacion" class="card grid-form no-print">
+                <input type="hidden" id="opEditId" value="" />
+                <div class="field">
+                    <label for="opFechaHora">Fecha y hora</label>
+                    <input type="datetime-local" id="opFechaHora" required />
+                </div>
+                <div class="field">
+                    <label for="opDealer">Dealer</label>
+                    <input type="text" id="opDealer" value="009BN" />
+                </div>
+                <div class="field">
+                    <label for="opLineasActivadas">Líneas activadas</label>
+                    <input type="number" id="opLineasActivadas" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="opEsim">Actualización / ESIM</label>
+                    <input type="number" id="opEsim" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="opMontoRecarga">Monto Recarga (Bs)</label>
+                    <input type="number" id="opMontoRecarga" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="opDisponibleGre">Disponible en GRE (Bs)</label>
+                    <input type="number" id="opDisponibleGre" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="opDesconectadas">Líneas desconectadas</label>
+                    <input type="number" id="opDesconectadas" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="opRecuperadas">Recuperación procesada</label>
+                    <input type="number" id="opRecuperadas" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="opStockUsim">Stock de USIM</label>
+                    <input type="number" id="opStockUsim" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="opStockEsim">Stock ESIM</label>
+                    <input type="number" id="opStockEsim" min="0" value="0" />
+                </div>
+                <div class="field field-full">
+                    <label for="opNotas">Notas / detalles de la operación</label>
+                    <textarea id="opNotas" rows="2"
+                        placeholder="Ej. Activación de líneas nuevas, seriales o novedades..."></textarea>
+                </div>
+                <div class="field field-full form-actions">
+                    <button type="submit" id="btnGuardarOperacion" class="btn btn-primary">+ Agregar operación</button>
+                    <button type="button" id="btnCancelarEdicionOp" class="btn btn-secondary" hidden>Cancelar
+                        edición</button>
+                </div>
+            </form>
+
+            <!-- Historial de operaciones registradas -->
+            <div class="card table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha / Hora</th>
+                            <th>Dealer</th>
+                            <th class="text-center">Líneas</th>
+                            <th class="text-center">ESIM</th>
+                            <th>Recarga (Bs)</th>
+                            <th>GRE (Bs)</th>
+                            <th class="text-center">USIM / ESIM</th>
+                            <th>Notas</th>
+                            <th class="text-center no-print">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaOperacionesBody">
+                        <!-- Se llena dinámicamente con js/app.js -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ==================== PESTAÑA 3: CIERRE Y REPORTE ==================== -->
+        <section id="tab-cierre" class="tab-panel">
+            <div class="panel-header no-print">
+                <div>
+                    <h2>Apertura, Movimientos y Cierre Final</h2>
+                    <p class="muted">Registra la apertura, las ventas de inventario y las modificaciones del día.</p>
+                </div>
+                <div class="export-actions">
+                    <button type="button" id="btnCopiarTexto" class="btn btn-secondary">Copiar texto WhatsApp</button>
+                    <button type="button" id="btnDescargarPng" class="btn btn-primary">Descargar Imagen (PNG)</button>
+                    <button type="button" id="btnImprimirPdf" class="btn btn-dark">Guardar PDF</button>
+                </div>
+            </div>
+
+            <!-- 1. Apertura de caja -->
+            <div class="card grid-form no-print">
+                <div class="field field-full">
+                    <h3 class="section-subtitle">1. Apertura de Caja</h3>
+                </div>
+                <div class="field">
+                    <label for="aperturaFechaHora">Fecha y hora de apertura</label>
+                    <input type="datetime-local" id="aperturaFechaHora" />
+                </div>
+                <div class="field">
+                    <label for="aperturaBs">Fondo inicial en Bs</label>
+                    <input type="number" id="aperturaBs" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="aperturaUsd">Fondo inicial en Divisas ($)</label>
+                    <input type="number" id="aperturaUsd" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="aperturaNota">Nota de apertura</label>
+                    <input type="text" id="aperturaNota" placeholder="Ej. Base entregada para cambio" />
+                </div>
+            </div>
+
+            <!-- 2. Registrar venta rápida desde inventario -->
+            <div class="card no-print">
+                <h3 class="section-subtitle">2. Venta de Inventario (descuenta stock automáticamente)</h3>
+                <form id="formVentaInventario" class="form-inline-venta">
+                    <select id="ventaProductoId" required>
+                        <option value="">Selecciona un producto...</option>
+                    </select>
+                    <input type="number" id="ventaCantidad" min="1" value="1" placeholder="Cant." required />
+                    <input type="number" id="ventaMontoBs" step="0.01" min="0" placeholder="Monto (Bs)" />
+                    <input type="number" id="ventaMontoUsd" step="0.01" min="0" placeholder="Monto ($)" />
+                    <input type="text" id="ventaNota" placeholder="Nota (ej. Pago móvil / efectivo)" />
+                    <button type="submit" class="btn btn-primary">Registrar venta</button>
+                </form>
+                <div class="table-wrapper mini-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Hora</th>
+                                <th>Producto</th>
+                                <th class="text-center">Cant.</th>
+                                <th>Monto</th>
+                                <th>Nota</th>
+                                <th class="text-center">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaVentasBody">
+                            <!-- Se llena dinámicamente con js/app.js -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3. Modificaciones / anotaciones durante el día -->
+            <div class="card no-print">
+                <h3 class="section-subtitle">3. Modificaciones y Novedades del Día</h3>
+                <form id="formModificacion" class="form-inline-mod">
+                    <input type="datetime-local" id="modFechaHora" required />
+                    <input type="text" id="modAnotacion"
+                        placeholder="Anotación (ej. cambio, gasto, ajuste o devolución)" required />
+                    <button type="submit" class="btn btn-secondary">+ Agregar nota</button>
+                </form>
+                <ul id="listaModificaciones" class="mod-list">
+                    <!-- Se llena dinámicamente con js/app.js -->
+                </ul>
+            </div>
+
+            <!-- 4. Montos del cierre final -->
+            <div class="card grid-form no-print">
+                <div class="field field-full">
+                    <h3 class="section-subtitle">4. Cierre Final de Caja</h3>
+                </div>
+                <div class="field">
+                    <label for="cierreBsEfectivo">Bs. Efectivo</label>
+                    <input type="number" id="cierreBsEfectivo" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="cierrePuntoVenta">Punto de Venta (Bs)</label>
+                    <input type="number" id="cierrePuntoVenta" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="cierreTransferencias">Transferencias / Pago Móvil (Bs)</label>
+                    <input type="number" id="cierreTransferencias" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="cierreDivisas">Divisas ($ / Efectivo + Zelle)</label>
+                    <input type="number" id="cierreDivisas" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field">
+                    <label for="cierreComprobante">Total Comprobante Físico (Bs)</label>
+                    <input type="number" id="cierreComprobante" step="0.01" min="0" value="0" />
+                </div>
+                <div class="field field-full">
+                    <label for="cierreDetalleDivisas">Detalle de divisas / observaciones de cierre</label>
+                    <input type="text" id="cierreDetalleDivisas" placeholder="Ej. $256 (-10, -47) + $120 Zelle" />
+                </div>
+            </div>
+
+            <!-- ==================== VISTA PREVIA EXPORTABLE (PNG / PDF) ==================== -->
+            <article id="reporteExportable" class="card report-card">
+                <div class="report-header">
+                    <div>
+                        <h3>Guzsi2022 C.A. — Reporte y Cierre Diario</h3>
+                        <p id="repFecha">Fecha: --/--/----</p>
+                    </div>
+                    <div class="report-badge">
+                        <span>Dealer</span>
+                        <strong id="repDealer">009BN</strong>
+                    </div>
+                </div>
+
+                <div class="report-grid">
+                    <div class="report-box">
+                        <h4>Apertura y Resumen de Caja</h4>
+                        <ul>
+                            <li><span>Apertura Bs:</span> <strong id="repAperturaBs">0,00 Bs</strong></li>
+                            <li><span>Apertura Divisas:</span> <strong id="repAperturaUsd">$0,00</strong></li>
+                            <li class="divider"><span>Bs. Efectivo:</span> <strong id="repBsEfectivo">0,00 Bs</strong>
+                            </li>
+                            <li><span>Punto de Venta:</span> <strong id="repPv">0,00 Bs</strong></li>
+                            <li><span>Transferencias:</span> <strong id="repTransf">0,00 Bs</strong></li>
+                            <li class="divider"><span>Total en Bs:</span> <strong id="repTotalBs">0,00 Bs</strong></li>
+                            <li><span>Comprobante físico:</span> <strong id="repComprobante">0,00 Bs</strong></li>
+                            <li><span>Diferencia:</span> <strong id="repDiferencia">0,00 Bs</strong></li>
+                            <li class="divider"><span>Divisas ($):</span> <strong id="repDivisas">$0,00</strong></li>
+                        </ul>
+                        <p class="report-note" id="repDetalleDivisas"></p>
+                    </div>
+
+                    <div class="report-box">
+                        <h4>Resumen de Líneas y Recargas</h4>
+                        <ul>
+                            <li><span>Operaciones registradas:</span> <strong id="repCantOperaciones">0</strong></li>
+                            <li><span>Líneas activadas:</span> <strong id="repLineas">0</strong></li>
+                            <li><span>ESIM:</span> <strong id="repEsim">0</strong></li>
+                            <li><span>Monto recarga:</span> <strong id="repRecarga">0,00 Bs</strong></li>
+                            <li><span>Disponible GRE:</span> <strong id="repGre">0,00 Bs</strong></li>
+                            <li><span>Líneas desconectadas:</span> <strong id="repDesconectadas">00</strong></li>
+                            <li><span>Recuperación procesada:</span> <strong id="repRecuperadas">0</strong></li>
+                            <li><span>Stock USIM / ESIM:</span> <strong id="repStockSim">0 / 0</strong></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Ventas de inventario reflejadas en el reporte -->
+                <div class="report-section">
+                    <h4>Ventas de Inventario del Día</h4>
+                    <ul id="repListaVentas" class="report-list">
+                        <li>Sin ventas registradas.</li>
+                    </ul>
+                </div>
+
+                <!-- Modificaciones / anotaciones del día -->
+                <div class="report-section">
+                    <h4>Modificaciones y Novedades del Día</h4>
+                    <ul id="repListaModificaciones" class="report-list">
+                        <li>Sin novedades registradas.</li>
+                    </ul>
+                </div>
+
+                <div class="report-footer">
+                    <p id="repNotas"></p>
+                    <small>Stock total restante en inventario: <strong id="repTotalItems">0</strong> unidades</small>
+                </div>
+            </article>
+        </section>
+    </main>
+</body>
+
+</html>
