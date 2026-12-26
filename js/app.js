@@ -1,6 +1,9 @@
 (() => {
   const STORAGE_KEY = "guzsi_control_diario_v2";
-  const API_BASE = "http://localhost:3000/api";
+  const API_BASE =
+    location.hostname === "localhost" || location.hostname === "127.0.0.1"
+      ? "http://localhost:3000"
+      : "https://cr-software.onrender.com";
   const API_TOKEN = "YyIeRBHrj2E3P5LV"; // Déjalo vacío si no usas cabecera en el frontend, o pon tu token si lo habilitaste
   let syncTimer = null;
 
