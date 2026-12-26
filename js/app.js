@@ -6,7 +6,19 @@
       : "https://cr-software.onrender.com";
   const API_TOKEN = "YyIeRBHrj2E3P5LV"; // Déjalo vacío si no usas cabecera en el frontend, o pon tu token si lo habilitaste
   let syncTimer = null;
-
+  async function pullEstadoAtlas(fecha) {
+    try {
+      const res = await fetch(`${API_BASE}/api/estado/${fecha}`, {
+        headers: {
+          ...(API_TOKEN ? { "x-api-token": API_TOKEN } : {}),
+        },
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
   async function sincronizarFecha(fecha) {
     const remoto = await pullEstadoAtlas(fecha);
     if (remoto && remoto.data) {
@@ -28,16 +40,13 @@
     clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
       try {
-        await fetch(`${API_BASE}/estado/${fecha}`, {
+        await fetch(`${API_BASE}/api/estado/${fecha}`, {
           method: "PUT",
           headers: {
-            "Content-Type": "application/json",
+            "content-type": "application/json",
             ...(API_TOKEN ? { "x-api-token": API_TOKEN } : {}),
           },
-          body: JSON.stringify({
-            dealer: data.operaciones?.[0]?.dealer || "009BN",
-            data,
-          }),
+          body: JSON.stringify(data),
         });
       } catch {
         // Queda seguro en localStorage
